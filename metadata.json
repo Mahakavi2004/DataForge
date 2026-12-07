@@ -1,0 +1,6 @@
+{
+  "name": "DataForge",
+  "description": "Synthetic Data Generator for Test Databases with schema inference, relational consistency, edge-case injection, and seed rules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

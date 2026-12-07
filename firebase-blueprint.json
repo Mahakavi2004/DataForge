@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated DataForge developer profile",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google account display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address"
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "GenerationSchema": {
+      "title": "GenerationSchema",
+      "description": "Customizable synthetic data generation schema and seed rule configuration",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Schema display title"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional schema description"
+        },
+        "sourceFormat": {
+          "type": "string",
+          "enum": ["SQL_DDL", "JSON_SCHEMA", "CUSTOM"],
+          "description": "Input schema format"
+        },
+        "rawDdl": {
+          "type": "string",
+          "description": "Original SQL DDL or JSON schema source text"
+        },
+        "tables": {
+          "type": "array",
+          "description": "Native list of inferred table definitions and fields"
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Deterministic PRNG seed value"
+        },
+        "defaultRowsPerTable": {
+          "type": "integer",
+          "description": "Default base row count per root table"
+        },
+        "edgeCaseRatePct": {
+          "type": "integer",
+          "description": "Percentage (0-50) of rows receiving edge-case stress values"
+        },
+        "includeSpecialChars": {
+          "type": "boolean",
+          "description": "Inject Unicode, diacritics, and special characters"
+        },
+        "includeLongStrings": {
+          "type": "boolean",
+          "description": "Inject boundary length strings up to column max length"
+        },
+        "includeIrregularEmails": {
+          "type": "boolean",
+          "description": "Inject irregular RFC-valid email formats"
+        },
+        "includeNullables": {
+          "type": "boolean",
+          "description": "Inject nulls in nullable fields"
+        },
+        "anonymizePii": {
+          "type": "boolean",
+          "description": "Guarantee anonymized non-production PII"
+        },
+        "lastGeneratedRows": {
+          "type": "integer",
+          "description": "Row count from last generation run"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "sourceFormat",
+        "rawDdl",
+        "tables",
+        "seed",
+        "defaultRowsPerTable",
+        "edgeCaseRatePct",
+        "includeSpecialChars",
+        "includeLongStrings",
+        "includeIrregularEmails",
+        "includeNullables",
+        "anonymizePii",
+        "lastGeneratedRows",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GenerationRun": {
+      "title": "GenerationRun",
+      "description": "Immutable history record of a synthetic data generation run",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "schemaId": {
+          "type": "string",
+          "description": "Source schema document ID"
+        },
+        "schemaName": {
+          "type": "string",
+          "description": "Snapshot name of the schema"
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Seed used for this run"
+        },
+        "rowsGenerated": {
+          "type": "integer",
+          "description": "Total synthetic rows generated across tables"
+        },
+        "edgeCasesInjected": {
+          "type": "integer",
+          "description": "Count of edge-case mutations injected"
+        },
+        "exportFormat": {
+          "type": "string",
+          "enum": ["SQL", "JSON", "CSV", "PREVIEW"],
+          "description": "Output format"
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Generation duration in milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "schemaId",
+        "schemaName",
+        "seed",
+        "rowsGenerated",
+        "edgeCasesInjected",
+        "exportFormat",
+        "durationMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private developer profile document isolated to the authenticated user"
+    },
+    "/users/{userId}/schemas/{schemaId}": {
+      "schema": {
+        "$ref": "#/entities/GenerationSchema"
+      },
+      "description": "User-owned synthetic database generation schemas and seed rules"
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": {
+        "$ref": "#/entities/GenerationRun"
+      },
+      "description": "User-owned synthetic generation audit logs"
+    }
+  }
+}

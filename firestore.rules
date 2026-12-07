@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGenerationSchema(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.sourceFormat in ['SQL_DDL', 'JSON_SCHEMA', 'CUSTOM'] &&
+             data.rawDdl is string && data.rawDdl.size() <= 64000 &&
+             data.tables is list && data.tables.size() >= 1 && data.tables.size() <= 20 &&
+             (data.tables.size() == 0 || data.tables[0] is map) &&
+             data.seed is int && data.seed >= 0 && data.seed <= 2147483647 &&
+             data.defaultRowsPerTable is int && data.defaultRowsPerTable >= 1 && data.defaultRowsPerTable <= 10000000 &&
+             data.edgeCaseRatePct is int && data.edgeCaseRatePct >= 0 && data.edgeCaseRatePct <= 50 &&
+             data.includeSpecialChars is bool &&
+             data.includeLongStrings is bool &&
+             data.includeIrregularEmails is bool &&
+             data.includeNullables is bool &&
+             data.anonymizePii is bool &&
+             data.lastGeneratedRows is int && data.lastGeneratedRows >= 0 && data.lastGeneratedRows <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGenerationRun(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.schemaId is string && data.schemaId.size() >= 1 && data.schemaId.size() <= 128 &&
+             data.schemaName is string && data.schemaName.size() >= 1 && data.schemaName.size() <= 100 &&
+             data.seed is int && data.seed >= 0 && data.seed <= 2147483647 &&
+             data.rowsGenerated is int && data.rowsGenerated >= 1 && data.rowsGenerated <= 100000000 &&
+             data.edgeCasesInjected is int && data.edgeCasesInjected >= 0 && data.edgeCasesInjected <= 100000000 &&
+             data.exportFormat in ['SQL', 'JSON', 'CSV', 'PREVIEW'] &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 3600000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /schemas/{schemaId} {
+        allow get: if isOwner(userId) && isValidId(schemaId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(schemaId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'sourceFormat', 'rawDdl', 'tables',
+                           'seed', 'defaultRowsPerTable', 'edgeCaseRatePct',
+                           'includeSpecialChars', 'includeLongStrings', 'includeIrregularEmails',
+                           'includeNullables', 'anonymizePii', 'lastGeneratedRows',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'description', 'sourceFormat', 'rawDdl', 'tables',
+                           'seed', 'defaultRowsPerTable', 'edgeCaseRatePct',
+                           'includeSpecialChars', 'includeLongStrings', 'includeIrregularEmails',
+                           'includeNullables', 'anonymizePii', 'lastGeneratedRows',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGenerationSchema(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(schemaId) &&
+                         isValidGenerationSchema(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'sourceFormat', 'rawDdl', 'tables',
+                           'seed', 'defaultRowsPerTable', 'edgeCaseRatePct',
+                           'includeSpecialChars', 'includeLongStrings', 'includeIrregularEmails',
+                           'includeNullables', 'anonymizePii', 'lastGeneratedRows',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(schemaId);
+      }
+
+      match /runs/{runId} {
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'schemaId', 'schemaName', 'seed',
+                           'rowsGenerated', 'edgeCasesInjected', 'exportFormat',
+                           'durationMs', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'schemaId', 'schemaName', 'seed',
+                           'rowsGenerated', 'edgeCasesInjected', 'exportFormat',
+                           'durationMs', 'createdAt'
+                         ]) &&
+                         isValidGenerationRun(incoming());
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+    }
+  }
+}
